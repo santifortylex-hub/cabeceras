@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ClasifBadge, EstadoBadge, PageHeader } from "@/components/ui";
 import { estadoLabel, TIPO_ALERTA_LABEL, type FilaCabecera } from "@/lib/types";
 import { fecha, fechaHora, lineasCabecera, money, pct, periodo } from "@/lib/format";
-import { BajaAutomaticaForm, CambiarEstadoForm, ComentarioForm, CompraDirectaForm, CostoForm, SupervisorForm } from "./forms";
+import { BajaAutomaticaForm, EliminarCabeceraForm, CambiarEstadoForm, ComentarioForm, CompraDirectaForm, CostoForm, SupervisorForm } from "./forms";
 
 const Dato = ({ k, v }: { k: string; v: React.ReactNode }) => (
   <div><dt className="label">{k}</dt><dd className="text-sm text-slate-800">{v ?? "—"}</dd></div>
@@ -185,6 +185,10 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
               <section className="card">
                 <h2 className="mb-3 text-sm font-semibold text-slate-700">Supervisor</h2>
                 <SupervisorForm id={id} actual={c.supervisor_id} supervisores={sups.data ?? []} />
+              </section>
+              <section className="card border-red-200">
+                <h2 className="mb-3 text-sm font-semibold text-red-700">Eliminar cabecera (solo administrador)</h2>
+                <EliminarCabeceraForm id={id} codigo={c.codigo} />
               </section>
             </>
           )}

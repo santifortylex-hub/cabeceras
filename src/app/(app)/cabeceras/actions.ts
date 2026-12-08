@@ -174,3 +174,19 @@ export async function actualizarCompraDirecta(_: FormState, fd: FormData): Promi
   revalidatePath("/cabeceras");
   return { ok: "Dato del cliente actualizado" };
 }
+
+/** Elimina una cabecera y todo lo que depende de ella (marcas, historial, comentarios, alertas, baja). Solo administrador. */
+export async function eliminarCabecera(_: FormState, fd: FormData): Promise<FormState> {
+  await requirePerfil(["admin"]);
+  const id = String(fd.get("id") ?? "");
+  const supabase = await createClient();
+  const { data: c } = await supabase.from("cabeceras").select("codigo,foto_path").eq("id", id).maybeSingle();
+  if (!c) return { error: "La cabecera no existe o ya fue eliminada" };
+  if (String(fd.get("confirmacion") ?? "").trim().toUpperCase() !== String(c.codigo).toUpperCase())
+    return { error: `Para confirmar escriba el código de la cabecera: ${c.codigo}` };
+  const { error } = await supabase.from("cabeceras").delete().eq("id", id);
+  if (error) return { error: `No se pudo eliminar: ${error.message}` };
+  if (c.foto_path) await supabase.storage.from("cabeceras-fotos").remove([c.foto_path]);
+  revalidatePath("/cabeceras"); revalidatePath("/dashboard"); revalidatePath("/supervisor"); revalidatePath("/alertas");
+  redirect("/cabeceras");
+}

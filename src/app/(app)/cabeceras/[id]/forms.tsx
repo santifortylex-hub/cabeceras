@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { agregarComentario, actualizarCosto, cambiarEstado, darDeBajaAutomatica, reasignarSupervisor, type FormState, actualizarCompraDirecta } from "../actions";
+import { agregarComentario, actualizarCosto, cambiarEstado, darDeBajaAutomatica, eliminarCabecera, reasignarSupervisor, type FormState, actualizarCompraDirecta } from "../actions";
 
 function Msg({ s }: { s: FormState }) {
   if (!s) return null;
@@ -116,6 +116,22 @@ export function BajaAutomaticaForm({ id, fechaFin }: { id: string; fechaFin: str
       </div>
       <Msg s={s} />
       <button className="btn-danger" disabled={pending}>{pending ? "Guardando…" : "Dar de baja"}</button>
+    </form>
+  );
+}
+
+export function EliminarCabeceraForm({ id, codigo }: { id: string; codigo: string }) {
+  const [s, action, pending] = useActionState<FormState, FormData>(eliminarCabecera, null);
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <p className="text-sm text-slate-600">Elimina la cabecera <b>{codigo}</b> definitivamente, con su historial, comentarios, alertas y baja. No se puede deshacer. Úsela para borrar cargas de prueba.</p>
+      <div>
+        <label className="label">Para confirmar escriba el código ({codigo})</label>
+        <input name="confirmacion" required autoComplete="off" className="input" />
+      </div>
+      <Msg s={s} />
+      <button className="btn-danger" disabled={pending}>{pending ? "Eliminando…" : "Eliminar cabecera"}</button>
     </form>
   );
 }
