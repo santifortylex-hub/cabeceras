@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
+import { evaluar } from "@/lib/rentabilidad";
 import { crearCabecera, type FormState } from "../actions";
 import ClientePicker from "./cliente-picker";
 import type { ClienteResumen, Filtros } from "@/lib/clientes";
@@ -10,16 +11,38 @@ interface Props {
   vendedores: { id: string; nombre: string }[] | null; // solo admin
   miSupervisor: string | null;
   lineas: string[];
+  minimo: number; bueno: number;
 }
 
-export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, miSupervisor, lineas }: Props) {
+export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, miSupervisor, lineas, minimo, bueno }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(crearCabecera, null);
   const [marca, setMarca] = useState("");
   const [sucursal, setSucursal] = useState("");
   const [sucursales, setSucursales] = useState<string[]>([]);
+  const [clienteId, setClienteId] = useState("");
+  const [inicio, setInicio] = useState(""), [fin, setFin] = useState(""), [costo, setCosto] = useState("");
+  const [venta, setVenta] = useState<{ valor: number | null; periodo: string | null } | null>(null);
+
+  // Venta mensual vigente del cliente/sucursal (último período cargado).
+  useEffect(() => {
+    if (!clienteId) { setVenta(null); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/cabeceras/evaluacion?cliente_id=${clienteId}&sucursal=${encodeURIComponent(sucursal)}`);
+        const d = (await r.json()) as { venta: number | null; periodo: string | null };
+        setVenta({ valor: d.venta, periodo: d.periodo });
+      } catch { setVenta(null); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [clienteId, sucursal]);
+
+  const ev = evaluar({ costo: costo ? Number(costo) : null, inicio, fin, venta: venta?.valor ?? null, minimo, bueno });
+  const $ = (n: number | null) => (n == null ? "—" : `$ ${Math.round(n).toLocaleString("es-UY")}`);
+  const tono = { barbaro: "border-emerald-300 bg-emerald-50 text-emerald-800", revisar: "border-amber-300 bg-amber-50 text-amber-800", no_rentable: "border-red-300 bg-red-50 text-red-800", sin_datos: "border-slate-200 bg-slate-50 text-slate-600" }[ev.veredicto];
 
   // Al elegir el cliente: sugiere la sucursal ya registrada o "Principal".
   async function alElegir(c: ClienteResumen | null) {
+    setClienteId(c?.id ?? "");
     if (!c) { setSucursal(""); setSucursales([]); return; }
     try {
       const r = await fetch(`/api/clientes/sucursales?id=${c.id}`);
@@ -96,17 +119,32 @@ export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, m
         )}
         <div>
           <label className="label">Fecha de inicio *</label>
-          <input type="date" name="fecha_inicio" required className="input" />
+          <input type="date" name="fecha_inicio" required className="input" value={inicio} onChange={(e) => setInicio(e.target.value)} />
         </div>
         <div>
           <label className="label">Fecha de finalización *</label>
-          <input type="date" name="fecha_fin" required className="input" />
+          <input type="date" name="fecha_fin" required className="input" value={fin} onChange={(e) => setFin(e.target.value)} />
         </div>
         <div>
           <label className="label">Costo de la cabecera en pesos uruguayos (UYU), SIN IMPUESTOS *</label>
-          <input type="number" name="costo" required min="0.01" step="0.01" className="input" />
+          <input type="number" name="costo" required min="0.01" step="0.01" className="input" value={costo} onChange={(e) => setCosto(e.target.value)} />
           <p className="mt-1 text-xs font-medium text-brand-700">Ingrese el importe SIN IMPUESTOS (IVA no incluido), en pesos uruguayos.</p>
         </div>
+        <div className="md:col-span-2">
+          <div className={`rounded-md border p-4 ${tono}`} aria-live="polite">
+            <div className="grid gap-3 text-sm md:grid-cols-3">
+              <div><div className="label !mb-0">Inversión por mes</div><div className="text-lg font-semibold">{$(ev.inversionMensual)}</div></div>
+              <div><div className="label !mb-0">Venta por mes{venta?.periodo ? ` (${venta.periodo.slice(0, 7)})` : ""}</div><div className="text-lg font-semibold">{$(ev.ventaMensual)}</div></div>
+              <div><div className="label !mb-0">Retorno mensual</div><div className="text-lg font-semibold">{ev.retorno == null ? "—" : `${ev.retorno.toLocaleString("es-UY")} %`}</div></div>
+            </div>
+            <p className="mt-2 text-sm font-medium">{ev.mensaje}</p>
+            <p className="mt-1 text-xs opacity-75">Retorno = (venta por mes − inversión por mes) ÷ inversión por mes. No rentable si la venta es menor o igual a la inversión o el retorno es menor a {minimo} %; revisar de {minimo} % a {bueno} %; bárbaro por encima de {bueno} %.</p>
+          </div>
+        </div>
+        <label className="md:col-span-2 flex items-start gap-2 text-sm">
+          <input type="checkbox" name="dada_de_baja" className="mt-1" />
+          <span><b>Se dio de baja.</b> La cabecera queda en estado «Dada de baja» y la fecha de baja es la fecha de finalización indicada arriba.</span>
+        </label>
       </section>
 
       <section className="card grid gap-4">

@@ -50,7 +50,7 @@ export default function Charts({ d }: { d: ChartData }) {
       <Card title="Cabeceras por supervisor" empty={!d.porSupervisor.length}><Barras data={d.porSupervisor} horizontal /></Card>
       <Card title="Cabeceras por usuario" empty={!d.porUsuario.length}><Barras data={d.porUsuario} horizontal /></Card>
       <Card title="Inversión por línea (UYU)" empty={!d.inversionLinea.length}><Barras data={d.inversionLinea} money /></Card>
-      <Card title="Distribución de ratios de inversión" empty={!d.ratios.some((r) => r.value)}><Barras data={d.ratios} /></Card>
+      <Card title="Distribución del retorno mensual" empty={!d.ratios.some((r) => r.value)}><Barras data={d.ratios} /></Card>
       <section className="card lg:col-span-2">
         <h3 className="mb-3 text-sm font-semibold text-slate-700">Evolución: cabeceras activas y dadas de baja (acumuladas)</h3>
         <div className="h-72">

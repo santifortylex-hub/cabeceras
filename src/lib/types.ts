@@ -19,6 +19,7 @@ export interface FilaCabecera {
   venta_asignada: number | null; ultimo_periodo: string | null;
   ratio: number | null; ratio_mensual: number | null;
   umbral_rentable: number | null; umbral_no_rentable: number | null;
+  inversion_mensual?: number | null; retorno?: number | null;
   fecha_cierre: string | null; fecha_baja: string | null;
   dias_para_vencer: number; clasificacion: Clasificacion;
 }
@@ -44,5 +45,5 @@ export const TIPO_ALERTA_LABEL: Record<string, string> = {
   ventas_desactualizadas: "Ventas desactualizadas",
 };
 export const CLASIF_LABEL: Record<Clasificacion, string> = {
-  rentable: "Rentable", seguimiento: "Requiere seguimiento", no_rentable: "No rentable", sin_datos: "Sin datos",
+  rentable: "Bárbaro", seguimiento: "Revisar", no_rentable: "No rentable", sin_datos: "Sin datos",
 };

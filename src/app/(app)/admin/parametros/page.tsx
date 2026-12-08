@@ -18,11 +18,11 @@ export default async function ParametrosPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Parámetros de rentabilidad" subtitle="Ratio de inversión = costo ÷ venta mensual promedio × 100. Menor ratio = mejor." />
+      <PageHeader title="Parámetros de rentabilidad" subtitle="Retorno mensual = (venta mensual − inversión mensual) ÷ inversión mensual × 100. Mayor retorno = mejor." />
       <section className="card">
         <h2 className="mb-3 text-sm font-semibold text-slate-700">Umbrales generales</h2>
         <UmbralForm marcaId={null} rentable={general?.umbral_rentable} noRentable={general?.umbral_no_rentable} />
-        <p className="mt-3 text-xs text-slate-500">Rentable: ratio ≤ primer umbral. Requiere seguimiento: entre ambos. No rentable: ratio por encima del segundo.
+        <p className="mt-3 text-xs text-slate-500">Venta menor o igual a la inversión, o retorno menor al primer valor: No rentable. Entre ambos valores: Revisar. Por encima del segundo: Bárbaro.
           Cabecera sin inicio: sin evaluación. Durante los días de gracia desde el inicio nunca se clasifica como no rentable.</p>
       </section>
       <section className="card">

@@ -1,6 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
-import { agregarComentario, actualizarCosto, cambiarEstado, reasignarSupervisor, type FormState, actualizarCompraDirecta } from "../actions";
+import { agregarComentario, actualizarCosto, cambiarEstado, darDeBajaAutomatica, reasignarSupervisor, type FormState, actualizarCompraDirecta } from "../actions";
 
 function Msg({ s }: { s: FormState }) {
   if (!s) return null;
@@ -97,6 +97,25 @@ export function CompraDirectaForm({ id, clienteId, directa }: { id: string; clie
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="compra_directa" defaultChecked={directa} /> El cliente compra de forma directa</label>
       <Msg s={s} />
       <button className="btn-ghost" disabled={pending}>Guardar</button>
+    </form>
+  );
+}
+
+export function BajaAutomaticaForm({ id, fechaFin }: { id: string; fechaFin: string }) {
+  const [s, action, pending] = useActionState<FormState, FormData>(darDeBajaAutomatica, null);
+  return (
+    <form action={action} className="space-y-3">
+      <input type="hidden" name="id" value={id} />
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="confirmar" className="mt-1" />
+        <span>Se dio de baja. La cabecera pasa a «Dada de baja» y la fecha de baja es su fecha de fin ({fechaFin}).</span>
+      </label>
+      <div>
+        <label className="label">Motivo (opcional)</label>
+        <input name="motivo" className="input" />
+      </div>
+      <Msg s={s} />
+      <button className="btn-danger" disabled={pending}>{pending ? "Guardando…" : "Dar de baja"}</button>
     </form>
   );
 }

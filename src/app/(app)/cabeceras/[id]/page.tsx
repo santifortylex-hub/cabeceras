@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ClasifBadge, EstadoBadge, PageHeader } from "@/components/ui";
 import { estadoLabel, TIPO_ALERTA_LABEL, type FilaCabecera } from "@/lib/types";
 import { fecha, fechaHora, money, pct, periodo } from "@/lib/format";
-import { CambiarEstadoForm, ComentarioForm, CompraDirectaForm, CostoForm, SupervisorForm } from "./forms";
+import { BajaAutomaticaForm, CambiarEstadoForm, ComentarioForm, CompraDirectaForm, CostoForm, SupervisorForm } from "./forms";
 
 const Dato = ({ k, v }: { k: string; v: React.ReactNode }) => (
   <div><dt className="label">{k}</dt><dd className="text-sm text-slate-800">{v ?? "—"}</dd></div>
@@ -84,13 +84,13 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
               <Dato k="Costo en UYU" v={money(c.costo_uyu)} />
               <Dato k="Venta mensual promedio asignada" v={money(c.venta_asignada)} />
               <Dato k="Último período de ventas" v={periodo(c.ultimo_periodo)} />
-              <Dato k="Ratio de inversión" v={<b>{pct(c.ratio)}</b>} />
-              <Dato k="Ratio mensualizado" v={pct(c.ratio_mensual)} />
-              <Dato k="Umbrales (rentable / no rentable)" v={c.umbral_rentable != null ? `≤ ${c.umbral_rentable}% / > ${c.umbral_no_rentable}%` : "—"} />
+              <Dato k="Inversión por mes" v={money(c.inversion_mensual ?? null)} />
+              <Dato k="Retorno mensual" v={<b>{pct(c.retorno ?? null)}</b>} />
+              <Dato k="Criterio (No rentable / Revisar / Bárbaro)" v={c.umbral_rentable != null ? `< ${c.umbral_rentable}% / ${c.umbral_rentable}–${c.umbral_no_rentable}% / > ${c.umbral_no_rentable}%` : "—"} />
               <Dato k="Evaluación" v={<ClasifBadge c={c.clasificacion} />} />
             </dl>
             <p className="mt-4 text-xs text-slate-400">
-              Ratio de inversión = costo ÷ venta mensual promedio × 100. No es un ROI: no incorpora margen de contribución ni ventas incrementales.
+              Retorno mensual = (venta mensual − inversión por mes) ÷ inversión por mes × 100. Si la venta mensual es menor o igual a la inversión por mes, es No rentable. No incorpora margen de contribución ni ventas incrementales.
             </p>
           </section>
 
@@ -160,6 +160,12 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
                 <h2 className="mb-3 text-sm font-semibold text-slate-700">Decisión sobre la cabecera</h2>
                 <CambiarEstadoForm id={id} opciones={opciones} />
               </section>
+              {c.estado !== "dada_de_baja" && c.estado !== "finalizada" && (
+                <section className="card">
+                  <h2 className="mb-3 text-sm font-semibold text-slate-700">Baja de la cabecera</h2>
+                  <BajaAutomaticaForm id={id} fechaFin={fecha(c.fecha_fin)} />
+                </section>
+              )}
               <section className="card">
                 <h2 className="mb-3 text-sm font-semibold text-slate-700">Documentar observación</h2>
                 <ComentarioForm id={id} />

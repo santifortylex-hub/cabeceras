@@ -50,8 +50,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       bajas: filas.filter((c) => c.fecha_baja && c.fecha_baja <= fin).length,
     });
   }
-  const bins = [["0–10 %", 0, 10], ["10–20 %", 10, 20], ["20–30 %", 20, 30], ["30–50 %", 30, 50], ["> 50 %", 50, Infinity]] as const;
-  const conRatio = filas.filter((c) => c.ratio != null);
+  const bins = [["≤ 0 %", -Infinity, 0.0001], ["0–15 %", 0.0001, 15], ["15–30 %", 15, 30.0001], ["30–60 %", 30.0001, 60], ["> 60 %", 60, Infinity]] as const;
+  const conRatio = filas.filter((c) => c.retorno != null);
   const chart: ChartData = {
     porMarca: contar(filas.flatMap((c) => c.marcas ?? [])),
     porSupervisor: contar(filas.map((c) => c.supervisor ?? "Sin supervisor")),
@@ -59,7 +59,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     porEstado: contar(filas.map((c) => estadoLabel(c.estado))),
     inversionLinea: [...inv].map(([name, value]) => ({ name, value: Math.round(value) })),
     evolucion: meses,
-    ratios: bins.map(([name, a, b]) => ({ name, value: conRatio.filter((c) => c.ratio! >= a && c.ratio! < b).length })),
+    ratios: bins.map(([name, a, b]) => ({ name, value: conRatio.filter((c) => c.retorno! >= a && c.retorno! < b).length })),
   };
 
   const opt = (arr: { id: string; n: string }[]) => [...new Map(arr.map((x) => [x.id, x])).values()].sort((a, b) => a.n.localeCompare(b.n));
@@ -95,7 +95,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Kpi label="Activas" value={filas.filter((c) => c.estado === "activa").length} tone="green" />
             <Kpi label="Pendientes de aprobación" value={filas.filter((c) => c.estado === "pendiente_aprobacion").length} tone="amber" />
             <Kpi label="En observación" value={filas.filter((c) => c.estado === "en_observacion").length} tone="amber" />
-            <Kpi label="No rentables" value={noRent} tone={noRent ? "red" : undefined} hint="Por estado o por evaluación del ratio" />
+            <Kpi label="No rentables" value={noRent} tone={noRent ? "red" : undefined} hint="Por estado o por evaluación del retorno mensual" />
             <Kpi label="Dadas de baja" value={filas.filter((c) => c.estado === "dada_de_baja").length} />
             <Kpi label="Inversión comprometida" value={money(inversion)} hint={sinConv ? `${sinConv} en USD sin tipo de cambio no se suman` : "Cabeceras vigentes, en UYU"} />
             <Kpi label="Venta mensual asociada" value={money(ventaAsoc)} hint="Sin duplicar ventas por sucursal" />
@@ -108,7 +108,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <p className="mb-3 text-sm text-slate-500">Estado de aprobación y observaciones del supervisor: abra una cabecera para verlos.</p>
               <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                 <table className="min-w-full divide-y divide-slate-100">
-                  <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Marcas", "Costo", "Ratio", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+                  <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Marcas", "Costo", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {filas.map((c) => (
                       <tr key={c.cabecera_id} className="hover:bg-slate-50">
@@ -116,7 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                         <td className="td">{c.cliente}<div className="text-xs text-slate-500">{c.sucursal}</div></td>
                         <td className="td">{(c.marcas ?? []).join(" + ")}</td>
                         <td className="td whitespace-nowrap">{money(c.costo, c.moneda)}</td>
-                        <td className="td">{pct(c.ratio)}</td>
+                        <td className="td">{pct(c.retorno ?? null)}</td>
                         <td className="td"><ClasifBadge c={c.clasificacion} /></td>
                         <td className="td"><EstadoBadge estado={c.estado} /></td>
                         <td className="td whitespace-nowrap">{fecha(c.fecha_fin)}</td>

@@ -41,7 +41,7 @@ export default async function CabecerasPage({ searchParams }: { searchParams: Pr
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
-              <tr>{["Código", "Cliente / Sucursal", "Marcas", "Usuario", "Costo", "Ratio", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr>
+              <tr>{["Código", "Cliente / Sucursal", "Marcas", "Usuario", "Costo", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filas.map((c) => (
@@ -51,7 +51,7 @@ export default async function CabecerasPage({ searchParams }: { searchParams: Pr
                   <td className="td">{(c.marcas ?? []).join(" + ")}</td>
                   <td className="td">{c.vendedor}</td>
                   <td className="td whitespace-nowrap">{money(c.costo, c.moneda)}</td>
-                  <td className="td">{pct(c.ratio)}</td>
+                  <td className="td">{pct(c.retorno ?? null)}</td>
                   <td className="td"><ClasifBadge c={c.clasificacion} /></td>
                   <td className="td"><EstadoBadge estado={c.estado} /></td>
                   <td className="td whitespace-nowrap">{fecha(c.fecha_fin)}</td>

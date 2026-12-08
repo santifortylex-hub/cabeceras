@@ -22,6 +22,7 @@ const schema = z
     fecha_fin: z.string().min(1, "Indique la fecha de finalización"),
     costo: z.coerce.number({ message: "El costo es obligatorio" }).positive("El costo debe ser mayor a cero"),
     observaciones: z.string().trim().optional(),
+    dada_de_baja: z.boolean().default(false),
   })
   .refine((v) => v.fecha_fin > v.fecha_inicio, { path: ["fecha_fin"], message: "La fecha de fin debe ser posterior a la de inicio" })
   .refine((v) => v.marca !== "Mix" || v.marcas_mix.length >= 2, { path: ["marcas_mix"], message: "Para Mix seleccione al menos dos líneas" });
@@ -34,7 +35,7 @@ export async function crearCabecera(_: FormState, fd: FormData): Promise<FormSta
     supervisor_id: fd.get("supervisor_id") ?? "",
     marca: fd.get("marca"), marcas_mix: fd.getAll("marcas_mix").map(String),
     fecha_inicio: fd.get("fecha_inicio"), fecha_fin: fd.get("fecha_fin"),
-    costo: fd.get("costo"), observaciones: fd.get("observaciones") ?? "",
+    costo: fd.get("costo"), observaciones: fd.get("observaciones") ?? "", dada_de_baja: fd.get("dada_de_baja") === "on",
   });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
   const v = parsed.data;
@@ -83,8 +84,25 @@ export async function crearCabecera(_: FormState, fd: FormData): Promise<FormSta
     if (!up.error) await supabase.from("cabeceras").update({ foto_path: path }).eq("id", id);
   }
 
+  // Baja automática: estado "dada de baja" y fecha de baja = fecha de fin de la cabecera.
+  if (v.dada_de_baja) {
+    const baja = await supabase.rpc("fn_baja_automatica", { p_cabecera: id, p_motivo: "Baja indicada al registrar la cabecera" });
+    if (baja.error) return { error: `Cabecera creada pero no se pudo dar de baja: ${baja.error.message}` };
+  }
+
   revalidatePath("/cabeceras");
   redirect(`/cabeceras/${id}`);
+}
+
+export async function darDeBajaAutomatica(_: FormState, fd: FormData): Promise<FormState> {
+  await requirePerfil(["admin", "supervisor"]);
+  if (fd.get("confirmar") !== "on") return { error: "Marque la casilla para confirmar la baja" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("fn_baja_automatica", { p_cabecera: String(fd.get("id")), p_motivo: String(fd.get("motivo") ?? "") || null });
+  if (error) return { error: error.message };
+  revalidatePath(`/cabeceras/${fd.get("id")}`);
+  revalidatePath("/cabeceras");
+  return { ok: "Cabecera dada de baja. La fecha de baja es la fecha de fin." };
 }
 
 export async function cambiarEstado(_: FormState, fd: FormData): Promise<FormState> {
