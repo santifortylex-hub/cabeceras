@@ -12,3 +12,9 @@ export const fecha = (d: string | null | undefined) => {
 export const fechaHora = (d: string) =>
   new Date(d).toLocaleString("es-UY", { dateStyle: "short", timeStyle: "short", timeZone: "America/Montevideo" });
 export const periodo = (d: string | null) => (d ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : "—");
+
+/** Línea(s) de negocio de una cabecera: una sola, o «MIX: A + B» cuando combina varias. */
+export const lineasCabecera = (marcas: string[] | null | undefined) => {
+  const m = marcas ?? [];
+  return m.length > 1 ? `MIX: ${m.join(" + ")}` : m[0] ?? "—";
+};

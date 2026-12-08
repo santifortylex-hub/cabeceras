@@ -3,7 +3,7 @@ import { requirePerfil } from "@/lib/auth";
 import { listarCabeceras } from "@/lib/cabeceras";
 import { ClasifBadge, EstadoBadge, Empty, Kpi, PageHeader } from "@/components/ui";
 import { ESTADOS, MARCAS_SIMPLES, estadoLabel } from "@/lib/types";
-import { fecha, money, pct } from "@/lib/format";
+import { fecha, lineasCabecera, money, pct } from "@/lib/format";
 import Charts, { type ChartData } from "./charts";
 
 type SP = { desde?: string; hasta?: string; marca?: string; cliente?: string; supervisor?: string; usuario?: string; estado?: string };
@@ -108,13 +108,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <p className="mb-3 text-sm text-slate-500">Estado de aprobación y observaciones del supervisor: abra una cabecera para verlos.</p>
               <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                 <table className="min-w-full divide-y divide-slate-100">
-                  <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Marcas", "Costo mensual", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+                  <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Línea de negocio", "Costo mensual", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {filas.map((c) => (
                       <tr key={c.cabecera_id} className="hover:bg-slate-50">
                         <td className="td font-medium"><Link className="text-brand-600 hover:underline" href={`/cabeceras/${c.cabecera_id}`}>{c.codigo}</Link></td>
                         <td className="td">{c.cliente}<div className="text-xs text-slate-500">{c.sucursal}</div></td>
-                        <td className="td">{(c.marcas ?? []).join(" + ")}</td>
+                        <td className="td">{lineasCabecera(c.marcas)}</td>
                         <td className="td whitespace-nowrap">{money(c.costo, c.moneda)}</td>
                         <td className="td">{pct(c.retorno ?? null)}</td>
                         <td className="td"><ClasifBadge c={c.clasificacion} /></td>

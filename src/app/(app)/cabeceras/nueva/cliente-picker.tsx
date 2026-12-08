@@ -9,7 +9,7 @@ import { Combo, ListaVirtual } from "@/components/combo";
 const quitaTildes = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 export default function ClientePicker({ filtros, onChange }: { filtros: Filtros; onChange: (c: ClienteResumen | null) => void }) {
-  const [dep, setDep] = useState(""), [loc, setLoc] = useState(""), [cia, setCia] = useState(""), [dist, setDist] = useState("");
+  const [cia, setCia] = useState(""), [dist, setDist] = useState("");
   const [cli, setCli] = useState(""), [rs, setRs] = useState(""), [com, setCom] = useState("");
   const [todos, setTodos] = useState<ClienteResumen[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -42,13 +42,7 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
     return () => { vivo = false; };
   }, []);
 
-  const localidades = useMemo(() => {
-    if (dep) return filtros.departamentos.find((d) => d.nombre === dep)?.localidades ?? [];
-    return [...new Set(filtros.departamentos.flatMap((d) => d.localidades))].sort((a, b) => a.localeCompare(b));
-  }, [dep, filtros]);
-
   const coincide = (c: ClienteResumen, ignorar?: "cli" | "rs") =>
-    (!dep || c.departamento === dep) && (!loc || c.localidad === loc) &&
     (!cia || c.companias.includes(cia)) && (!dist || c.distribuidores.includes(dist)) &&
     (ignorar === "cli" || !cli || c.nombre === cli) && (ignorar === "rs" || !rs || c.razon_social === rs) &&
     (!com.trim() || quitaTildes(c.nombre_comercial ?? "").includes(quitaTildes(com.trim())));
@@ -56,16 +50,29 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
   // Cada desplegable ofrece los valores que siguen siendo posibles con los demás filtros (todos, sin recorte).
   const opcionesCli = useMemo(() => [...new Set(todos.filter((c) => coincide(c, "cli")).map((c) => c.nombre))],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [todos, dep, loc, cia, dist, rs, com]);
+    [todos, cia, dist, rs, com]);
   const opcionesRs = useMemo(() => [...new Set(todos.filter((c) => coincide(c, "rs")).map((c) => c.razon_social).filter((x): x is string => !!x))],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [todos, dep, loc, cia, dist, cli, com]);
+    [todos, cia, dist, cli, com]);
   const lista = useMemo(() => todos.filter((c) => coincide(c)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [todos, dep, loc, cia, dist, cli, rs, com]);
+    [todos, cia, dist, cli, rs, com]);
 
-  const hayFiltros = !!(dep || loc || cia || dist || cli || rs || com);
-  const limpiar = () => { setDep(""); setLoc(""); setCia(""); setDist(""); setCli(""); setRs(""); setCom(""); };
+  // Distribuidor y línea de negocio se limitan entre sí: solo se ofrecen las combinaciones que existen.
+  const opcionesCia = useMemo(() => {
+    if (!dist || todos.length === 0) return filtros.companias;
+    return [...new Set(todos.filter((c) => c.distribuidores.includes(dist)).flatMap((c) => c.companias))].sort((a, b) => a.localeCompare(b));
+  }, [todos, dist, filtros]);
+  const opcionesDist = useMemo(() => {
+    if (!cia || todos.length === 0) return filtros.distribuidores;
+    return [...new Set(todos.filter((c) => c.companias.includes(cia)).flatMap((c) => c.distribuidores))].sort((a, b) => a.localeCompare(b));
+  }, [todos, cia, filtros]);
+  const habilitado = !!(dist || cia);
+  // Departamento y localidad son solo información: se completan cuando los clientes posibles coinciden.
+  const unico = (f: (c: ClienteResumen) => string | null) => { const v = new Set(lista.map(f)); return v.size === 1 ? ([...v][0] ?? "") : ""; };
+  const infoDep = habilitado ? unico((c) => c.departamento) : "", infoLoc = habilitado ? unico((c) => c.localidad) : "";
+  const hayFiltros = !!(cia || dist || cli || rs || com);
+  const limpiar = () => { setCia(""); setDist(""); setCli(""); setRs(""); setCom(""); };
   const elegir = (c: ClienteResumen | null) => { setElegido(c); onChange(c); };
 
   return (
@@ -95,48 +102,51 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
       ) : (
         <>
           <div className="flex items-center justify-between gap-3">
-            <div className="label !mb-0">Cliente * <span className="normal-case text-slate-400">(filtre con los desplegables y elija de la lista)</span></div>
+            <div className="label !mb-0">Cliente * <span className="normal-case text-slate-400">(elija distribuidor o línea; luego cliente o razón social)</span></div>
             {hayFiltros && <button type="button" onClick={limpiar} className="text-xs font-medium text-brand-700 underline">Borrar filtros y selección</button>}
           </div>
-          <div className="grid gap-3 md:grid-cols-4">
-            <select className={sel} value={dep} onChange={(e) => { setDep(e.target.value); setLoc(""); }} aria-label="Departamento" title="Para borrar, elija la primera opción">
-              <option value="">Departamento</option>
-              {filtros.departamentos.map((d) => <option key={d.nombre} value={d.nombre}>{d.nombre}</option>)}
-            </select>
-            <select className={sel} value={loc} onChange={(e) => setLoc(e.target.value)} aria-label="Localidad">
-              <option value="">Localidad</option>
-              {localidades.map((l) => <option key={l} value={l}>{l}</option>)}
-            </select>
-            <select className={sel} value={cia} onChange={(e) => setCia(e.target.value)} aria-label="Línea de negocio">
-              <option value="">Línea de negocio</option>
-              {filtros.companias.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select className={sel} value={dist} onChange={(e) => setDist(e.target.value)} aria-label="Distribuidor">
-              <option value="">Distribuidor</option>
-              {filtros.distribuidores.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <label className="label">1) Distribuidor</label>
+              <select className={sel} value={dist} onChange={(e) => { setDist(e.target.value); setCli(""); setRs(""); if (cia && e.target.value && !todos.some((c) => c.distribuidores.includes(e.target.value) && c.companias.includes(cia))) setCia(""); }} aria-label="Distribuidor">
+                <option value="">Elija un distribuidor…</option>
+                {opcionesDist.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label">o 1) Línea de negocio</label>
+              <select className={sel} value={cia} onChange={(e) => { setCia(e.target.value); setCli(""); setRs(""); if (dist && e.target.value && !todos.some((c) => c.companias.includes(e.target.value) && c.distribuidores.includes(dist))) setDist(""); }} aria-label="Línea de negocio">
+                <option value="">Elija una línea de negocio…</option>
+                {opcionesCia.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
-            <Combo etiqueta="Cliente" placeholder="Desplegar o escribir…" opciones={opcionesCli} valor={cli} onChange={setCli} />
-            <Combo etiqueta="Razón social" placeholder="Desplegar o escribir…" opciones={opcionesRs} valor={rs} onChange={setRs} />
+          {!habilitado && <p className="text-xs text-amber-700">Elija un distribuidor o una línea de negocio para habilitar los clientes y razones sociales posibles.</p>}
+          <div className={`grid gap-3 md:grid-cols-3 ${habilitado ? "" : "pointer-events-none opacity-50"}`}>
+            <Combo etiqueta="2) Cliente" placeholder={habilitado ? "Desplegar o escribir…" : "Primero elija distribuidor o línea"} opciones={opcionesCli} valor={cli} onChange={setCli} />
+            <Combo etiqueta="2) Razón social" placeholder={habilitado ? "Desplegar o escribir…" : "Primero elija distribuidor o línea"} opciones={opcionesRs} valor={rs} onChange={setRs} />
             <div>
               <label className="label">Nombre comercial</label>
               <div className="relative">
-                <input className="input pr-8" value={com} onChange={(e) => setCom(e.target.value)} autoComplete="off" placeholder="Si no lo encuentra por los otros…" />
+                <input className="input pr-8" value={com} disabled={!habilitado} onChange={(e) => setCom(e.target.value)} autoComplete="off" placeholder="Si no lo encuentra por los otros…" />
                 {com && <button type="button" aria-label="Borrar nombre comercial" onClick={() => setCom("")} className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-slate-400 hover:text-slate-700">×</button>}
               </div>
             </div>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div><label className="label">Departamento (informativo)</label><input className="input bg-slate-50" readOnly tabIndex={-1} value={infoDep} placeholder="Se completa al elegir el cliente" /></div>
+            <div><label className="label">Localidad (informativo)</label><input className="input bg-slate-50" readOnly tabIndex={-1} value={infoLoc} placeholder="Se completa al elegir el cliente" /></div>
           </div>
           {error && <p className="text-xs text-red-600">{error}</p>}
           {!error && (
             <div className="rounded-md border border-slate-200 bg-white">
               <div className="border-b border-slate-100 px-3 py-1 text-xs text-slate-500">
-                {cargando ? `Cargando clientes… (${todos.length.toLocaleString("es-UY")})` : `${lista.length.toLocaleString("es-UY")} clientes con estos filtros`}
+                {!habilitado ? "Elija un distribuidor o una línea de negocio para ver los clientes." : cargando ? `Cargando clientes… (${todos.length.toLocaleString("es-UY")})` : `${lista.length.toLocaleString("es-UY")} clientes con estos filtros`}
               </div>
-              {!cargando && lista.length === 0 ? (
+              {habilitado && !cargando && lista.length === 0 ? (
                 <p className="px-3 py-2 text-sm text-slate-500">No hay clientes con esos filtros. Si no figura, pida al administrador que lo cargue.</p>
               ) : (
-                <ListaVirtual items={lista} altoFila={52} alto={312} fila={(c) => (
+                <ListaVirtual items={habilitado ? lista : []} altoFila={52} alto={312} fila={(c) => (
                   <button type="button" onClick={() => elegir(c)} className="block h-full w-full overflow-hidden border-b border-slate-100 px-3 py-1 text-left text-sm hover:bg-brand-50">
                     <span className="block truncate"><span className="font-medium">{c.nombre}</span>
                       <span className="text-slate-500">{c.razon_social && c.razon_social.toLowerCase() !== c.nombre.toLowerCase() ? ` — ${c.razon_social}` : ""}</span></span>

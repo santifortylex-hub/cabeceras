@@ -96,18 +96,18 @@ export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, m
       </section>
 
       <section className="card grid gap-4 md:grid-cols-2">
-        <h2 className="md:col-span-2 text-sm font-semibold text-slate-700">Marca, vigencia e inversión</h2>
+        <h2 className="md:col-span-2 text-sm font-semibold text-slate-700">Línea de negocio, vigencia e inversión</h2>
         <div>
-          <label className="label">Marca o línea *</label>
+          <label className="label">Línea de negocio de la cabecera *</label>
           <select name="marca" required className="input" value={marca} onChange={(e) => setMarca(e.target.value)}>
             <option value="" disabled>Seleccione…</option>
             {lineas.map((l) => <option key={l}>{l}</option>)}
-            <option>Mix</option>
+            <option value="Mix">MIX (combinar varias líneas)</option>
           </select>
         </div>
         {marca === "Mix" && (
           <fieldset>
-            <legend className="label">Líneas del Mix * (mínimo 2)</legend>
+            <legend className="label">Líneas que combina el MIX * (mínimo 2, ej. Fortylex + Ades)</legend>
             <div className="flex flex-wrap gap-3 pt-1">
               {lineas.map((l) => (
                 <label key={l} className="flex items-center gap-2 text-sm">

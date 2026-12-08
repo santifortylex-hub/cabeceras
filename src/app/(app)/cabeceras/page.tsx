@@ -3,7 +3,7 @@ import { requirePerfil } from "@/lib/auth";
 import { listarCabeceras } from "@/lib/cabeceras";
 import { ClasifBadge, DirectaBadge, EstadoBadge, Empty, PageHeader } from "@/components/ui";
 import { ESTADOS, MARCAS_SIMPLES } from "@/lib/types";
-import { fecha, money, pct } from "@/lib/format";
+import { fecha, lineasCabecera, money, pct } from "@/lib/format";
 
 type SP = { q?: string; estado?: string; marca?: string };
 
@@ -41,14 +41,14 @@ export default async function CabecerasPage({ searchParams }: { searchParams: Pr
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
-              <tr>{["Código", "Cliente / Sucursal", "Marcas", "Usuario", "Costo mensual", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr>
+              <tr>{["Código", "Cliente / Sucursal", "Línea de negocio", "Usuario", "Costo mensual", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filas.map((c) => (
                 <tr key={c.cabecera_id} className="hover:bg-slate-50">
                   <td className="td font-medium"><Link className="text-brand-600 hover:underline" href={`/cabeceras/${c.cabecera_id}`}>{c.codigo}</Link></td>
                   <td className="td">{c.cliente}<DirectaBadge directa={c.compra_directa} /><div className="text-xs text-slate-500">{[c.razon_social && c.razon_social.toLowerCase() !== c.cliente.toLowerCase() ? c.razon_social : null, c.nombre_comercial, c.localidad, c.sucursal !== "Principal" ? c.sucursal : null].filter(Boolean).join(" · ")}</div></td>
-                  <td className="td">{(c.marcas ?? []).join(" + ")}</td>
+                  <td className="td">{lineasCabecera(c.marcas)}</td>
                   <td className="td">{c.vendedor}</td>
                   <td className="td whitespace-nowrap">{money(c.costo, c.moneda)}</td>
                   <td className="td">{pct(c.retorno ?? null)}</td>

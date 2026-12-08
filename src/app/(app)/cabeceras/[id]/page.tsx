@@ -4,7 +4,7 @@ import { requirePerfil } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { ClasifBadge, EstadoBadge, PageHeader } from "@/components/ui";
 import { estadoLabel, TIPO_ALERTA_LABEL, type FilaCabecera } from "@/lib/types";
-import { fecha, fechaHora, money, pct, periodo } from "@/lib/format";
+import { fecha, fechaHora, lineasCabecera, money, pct, periodo } from "@/lib/format";
 import { BajaAutomaticaForm, CambiarEstadoForm, ComentarioForm, CompraDirectaForm, CostoForm, SupervisorForm } from "./forms";
 
 const Dato = ({ k, v }: { k: string; v: React.ReactNode }) => (
@@ -61,7 +61,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
                   : <div className="flex h-44 items-center justify-center rounded-md bg-slate-100 text-sm text-slate-400">Sin fotografía</div>}
               </div>
               <dl className="grid grid-cols-2 gap-4">
-                <Dato k="Marcas" v={(c.marcas ?? []).join(" + ") + (c.es_mix ? " (Mix)" : "")} />
+                <Dato k="Línea de negocio" v={lineasCabecera(c.marcas)} />
                 <Dato k="Razón social" v={cli.data?.razon_social} />
                 <Dato k="Ubicación del cliente" v={[cli.data?.localidad, cli.data?.departamento].filter(Boolean).join(", ")} />
                 <Dato k="Distribuidor" v={(cli.data?.distribuidores ?? []).join(" · ")} />
