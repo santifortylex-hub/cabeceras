@@ -36,7 +36,7 @@ export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, m
     return () => clearTimeout(t);
   }, [clienteId, sucursal]);
 
-  const ev = evaluar({ costo: costo ? Number(costo) : null, inicio, fin, venta: venta?.valor ?? null, minimo, bueno });
+  const ev = evaluar({ costo: costo ? Number(costo) : null, venta: venta?.valor ?? null, minimo, bueno });
   const $ = (n: number | null) => (n == null ? "—" : `$ ${Math.round(n).toLocaleString("es-UY")}`);
   const tono = { barbaro: "border-emerald-300 bg-emerald-50 text-emerald-800", revisar: "border-amber-300 bg-amber-50 text-amber-800", no_rentable: "border-red-300 bg-red-50 text-red-800", sin_datos: "border-slate-200 bg-slate-50 text-slate-600" }[ev.veredicto];
 
@@ -126,19 +126,19 @@ export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, m
           <input type="date" name="fecha_fin" required className="input" value={fin} onChange={(e) => setFin(e.target.value)} />
         </div>
         <div>
-          <label className="label">Costo de la cabecera en pesos uruguayos (UYU), SIN IMPUESTOS *</label>
+          <label className="label">Costo MENSUAL de la cabecera en pesos uruguayos (UYU), SIN IMPUESTOS *</label>
           <input type="number" name="costo" required min="0.01" step="0.01" className="input" value={costo} onChange={(e) => setCosto(e.target.value)} />
-          <p className="mt-1 text-xs font-medium text-brand-700">Ingrese el importe SIN IMPUESTOS (IVA no incluido), en pesos uruguayos.</p>
+          <p className="mt-1 text-xs font-medium text-brand-700">Ingrese lo que cuesta la cabecera POR MES, SIN IMPUESTOS (IVA no incluido), en pesos uruguayos.</p>
         </div>
         <div className="md:col-span-2">
           <div className={`rounded-md border p-4 ${tono}`} aria-live="polite">
             <div className="grid gap-3 text-sm md:grid-cols-3">
-              <div><div className="label !mb-0">Inversión por mes</div><div className="text-lg font-semibold">{$(ev.inversionMensual)}</div></div>
+              <div><div className="label !mb-0">Inversión por mes (costo mensual)</div><div className="text-lg font-semibold">{$(ev.inversionMensual)}</div></div>
               <div><div className="label !mb-0">Venta por mes{venta?.periodo ? ` (${venta.periodo.slice(0, 7)})` : ""}</div><div className="text-lg font-semibold">{$(ev.ventaMensual)}</div></div>
               <div><div className="label !mb-0">Retorno mensual</div><div className="text-lg font-semibold">{ev.retorno == null ? "—" : `${ev.retorno.toLocaleString("es-UY")} %`}</div></div>
             </div>
             <p className="mt-2 text-sm font-medium">{ev.mensaje}</p>
-            <p className="mt-1 text-xs opacity-75">Retorno = (venta por mes − inversión por mes) ÷ inversión por mes. No rentable si la venta es menor o igual a la inversión o el retorno es menor a {minimo} %; revisar de {minimo} % a {bueno} %; bárbaro por encima de {bueno} %.</p>
+            <p className="mt-1 text-xs opacity-75">El costo se carga por mes. Retorno = (venta por mes − costo mensual) ÷ costo mensual. No rentable si la venta es menor o igual a la inversión o el retorno es menor a {minimo} %; revisar de {minimo} % a {bueno} %; bárbaro por encima de {bueno} %.</p>
           </div>
         </div>
         <label className="md:col-span-2 flex items-start gap-2 text-sm">

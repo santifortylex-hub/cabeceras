@@ -22,7 +22,7 @@ export default async function SupervisorPage() {
   const Tabla = ({ filas }: { filas: typeof todas }) => (
     <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
       <table className="min-w-full divide-y divide-slate-100">
-        <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Usuario", "Costo", "Retorno mensual", "Evaluación", "Estado", "Vence", "Alertas"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+        <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Usuario", "Costo mensual", "Retorno mensual", "Evaluación", "Estado", "Vence", "Alertas"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">
           {filas.map((c) => (
             <tr key={c.cabecera_id} className="hover:bg-slate-50">

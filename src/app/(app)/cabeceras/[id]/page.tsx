@@ -80,8 +80,8 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
           <section className="card">
             <h2 className="mb-4 text-sm font-semibold text-slate-700">Inversión y rentabilidad</h2>
             <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <Dato k="Costo de inversión (sin impuestos)" v={money(c.costo, c.moneda)} />
-              <Dato k="Costo en UYU" v={money(c.costo_uyu)} />
+              <Dato k="Costo mensual de la cabecera (sin impuestos)" v={money(c.costo, c.moneda)} />
+              <Dato k="Costo mensual en UYU" v={money(c.costo_uyu)} />
               <Dato k="Venta mensual promedio asignada" v={money(c.venta_asignada)} />
               <Dato k="Último período de ventas" v={periodo(c.ultimo_periodo)} />
               <Dato k="Inversión por mes" v={money(c.inversion_mensual ?? null)} />
@@ -90,7 +90,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
               <Dato k="Evaluación" v={<ClasifBadge c={c.clasificacion} />} />
             </dl>
             <p className="mt-4 text-xs text-slate-400">
-              Retorno mensual = (venta mensual − inversión por mes) ÷ inversión por mes × 100. Si la venta mensual es menor o igual a la inversión por mes, es No rentable. No incorpora margen de contribución ni ventas incrementales.
+              Retorno mensual = (venta mensual − costo mensual) ÷ costo mensual × 100. Si la venta mensual es menor o igual a la inversión por mes, es No rentable. No incorpora margen de contribución ni ventas incrementales.
             </p>
           </section>
 
@@ -175,7 +175,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
           {perfil.rol === "admin" && (
             <>
               <section className="card">
-                <h2 className="mb-3 text-sm font-semibold text-slate-700">Costo, sin impuestos (solo administrador)</h2>
+                <h2 className="mb-3 text-sm font-semibold text-slate-700">Costo mensual, sin impuestos (solo administrador)</h2>
                 <CostoForm id={id} costo={c.costo} />
               </section>
               <section className="card">

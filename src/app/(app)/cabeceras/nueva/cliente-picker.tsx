@@ -64,6 +64,8 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [todos, dep, loc, cia, dist, cli, rs, com]);
 
+  const hayFiltros = !!(dep || loc || cia || dist || cli || rs || com);
+  const limpiar = () => { setDep(""); setLoc(""); setCia(""); setDist(""); setCli(""); setRs(""); setCom(""); };
   const elegir = (c: ClienteResumen | null) => { setElegido(c); onChange(c); };
 
   return (
@@ -92,9 +94,12 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
         </div>
       ) : (
         <>
-          <div className="label !mb-0">Buscar cliente * <span className="normal-case text-slate-400">(use los filtros y los campos de búsqueda, y elija de la lista)</span></div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="label !mb-0">Cliente * <span className="normal-case text-slate-400">(filtre con los desplegables y elija de la lista)</span></div>
+            {hayFiltros && <button type="button" onClick={limpiar} className="text-xs font-medium text-brand-700 underline">Borrar filtros y selección</button>}
+          </div>
           <div className="grid gap-3 md:grid-cols-4">
-            <select className={sel} value={dep} onChange={(e) => { setDep(e.target.value); setLoc(""); }} aria-label="Departamento">
+            <select className={sel} value={dep} onChange={(e) => { setDep(e.target.value); setLoc(""); }} aria-label="Departamento" title="Para borrar, elija la primera opción">
               <option value="">Departamento</option>
               {filtros.departamentos.map((d) => <option key={d.nombre} value={d.nombre}>{d.nombre}</option>)}
             </select>
@@ -116,7 +121,10 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
             <Combo etiqueta="Razón social" placeholder="Desplegar o escribir…" opciones={opcionesRs} valor={rs} onChange={setRs} />
             <div>
               <label className="label">Nombre comercial</label>
-              <input className="input" value={com} onChange={(e) => setCom(e.target.value)} autoComplete="off" placeholder="Si no lo encuentra por los otros…" />
+              <div className="relative">
+                <input className="input pr-8" value={com} onChange={(e) => setCom(e.target.value)} autoComplete="off" placeholder="Si no lo encuentra por los otros…" />
+                {com && <button type="button" aria-label="Borrar nombre comercial" onClick={() => setCom("")} className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-slate-400 hover:text-slate-700">×</button>}
+              </div>
             </div>
           </div>
           {error && <p className="text-xs text-red-600">{error}</p>}

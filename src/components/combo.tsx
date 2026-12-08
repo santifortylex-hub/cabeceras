@@ -49,8 +49,8 @@ export function Combo({ opciones, valor, onChange, placeholder, etiqueta }: {
           onChange={(e) => { setTexto(e.target.value); setAbierto(true); }}
           onKeyDown={(e) => { if (e.key === "Escape") setAbierto(false); }}
         />
-        {valor && !abierto && (
-          <button type="button" aria-label={`Quitar ${etiqueta}`} onClick={() => onChange("")} className="absolute right-8 top-1/2 -translate-y-1/2 px-1 text-slate-400 hover:text-slate-700">×</button>
+        {valor && (
+          <button type="button" aria-label={`Quitar ${etiqueta}`} onClick={() => { onChange(""); setTexto(""); }} className="absolute right-8 top-1/2 -translate-y-1/2 px-1 text-slate-400 hover:text-slate-700">×</button>
         )}
         <button type="button" tabIndex={-1} aria-label={`Desplegar ${etiqueta}`} onClick={() => { setAbierto((a) => !a); setTexto(""); }}
           className="absolute right-2 top-1/2 -translate-y-1/2 px-1 text-xs text-slate-500">▾</button>

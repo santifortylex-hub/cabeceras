@@ -97,7 +97,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <Kpi label="En observación" value={filas.filter((c) => c.estado === "en_observacion").length} tone="amber" />
             <Kpi label="No rentables" value={noRent} tone={noRent ? "red" : undefined} hint="Por estado o por evaluación del retorno mensual" />
             <Kpi label="Dadas de baja" value={filas.filter((c) => c.estado === "dada_de_baja").length} />
-            <Kpi label="Inversión comprometida" value={money(inversion)} hint={sinConv ? `${sinConv} en USD sin tipo de cambio no se suman` : "Cabeceras vigentes, en UYU"} />
+            <Kpi label="Inversión mensual comprometida" value={money(inversion)} hint={sinConv ? `${sinConv} en USD sin tipo de cambio no se suman` : "Cabeceras vigentes, en UYU"} />
             <Kpi label="Venta mensual asociada" value={money(ventaAsoc)} hint="Sin duplicar ventas por sucursal" />
             <Kpi label="Próximas a vencer" value={porVencer} tone={porVencer ? "amber" : undefined} hint="En los próximos 60 días" />
           </div>
@@ -108,7 +108,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <p className="mb-3 text-sm text-slate-500">Estado de aprobación y observaciones del supervisor: abra una cabecera para verlos.</p>
               <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                 <table className="min-w-full divide-y divide-slate-100">
-                  <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Marcas", "Costo", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
+                  <thead className="bg-slate-50"><tr>{["Código", "Cliente / Sucursal", "Marcas", "Costo mensual", "Retorno mensual", "Evaluación", "Estado", "Vence"].map((h) => <th key={h} className="th">{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     {filas.map((c) => (
                       <tr key={c.cabecera_id} className="hover:bg-slate-50">
