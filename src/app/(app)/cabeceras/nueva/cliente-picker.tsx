@@ -4,48 +4,66 @@ import type { ClienteResumen, Filtros } from "@/lib/clientes";
 
 const sel = "input";
 
+import { Combo, ListaVirtual } from "@/components/combo";
+
+const quitaTildes = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 export default function ClientePicker({ filtros, onChange }: { filtros: Filtros; onChange: (c: ClienteResumen | null) => void }) {
   const [dep, setDep] = useState(""), [loc, setLoc] = useState(""), [cia, setCia] = useState(""), [dist, setDist] = useState("");
   const [cli, setCli] = useState(""), [rs, setRs] = useState(""), [com, setCom] = useState("");
-  const [lista, setLista] = useState<ClienteResumen[]>([]);
-  const [hayMas, setHayMas] = useState(false);
-  const [cargando, setCargando] = useState(false);
+  const [todos, setTodos] = useState<ClienteResumen[]>([]);
+  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [elegido, setElegido] = useState<ClienteResumen | null>(null);
-  const reqId = useRef(0);
   const validacion = useRef<HTMLInputElement>(null);
   // Campo oculto obligatorio: el formulario no se envía sin un cliente elegido de la lista.
   useEffect(() => { validacion.current?.setCustomValidity(elegido ? "" : "Elija un cliente de la lista"); }, [elegido]);
+
+  // Carga todos los clientes (por páginas) una sola vez; los desplegables filtran en el navegador.
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const acumulado: ClienteResumen[] = [];
+        for (let pagina = 0; ; pagina++) {
+          const r = await fetch(`/api/clientes/todos?pagina=${pagina}`);
+          if (!r.ok) throw new Error(r.status === 401 ? "La sesión venció. Vuelva a iniciar sesión." : "No se pudo cargar la lista de clientes.");
+          const d = (await r.json()) as { clientes: ClienteResumen[]; fin: boolean };
+          acumulado.push(...d.clientes);
+          if (vivo) setTodos([...acumulado]);
+          if (d.fin) break;
+        }
+      } catch (e) {
+        if (vivo) setError((e as Error).message);
+      } finally {
+        if (vivo) setCargando(false);
+      }
+    })();
+    return () => { vivo = false; };
+  }, []);
 
   const localidades = useMemo(() => {
     if (dep) return filtros.departamentos.find((d) => d.nombre === dep)?.localidades ?? [];
     return [...new Set(filtros.departamentos.flatMap((d) => d.localidades))].sort((a, b) => a.localeCompare(b));
   }, [dep, filtros]);
 
-  const hayCriterio = !!(dep || loc || cia || dist || cli.trim().length >= 2 || rs.trim().length >= 2 || com.trim().length >= 2);
+  const coincide = (c: ClienteResumen, ignorar?: "cli" | "rs") =>
+    (!dep || c.departamento === dep) && (!loc || c.localidad === loc) &&
+    (!cia || c.companias.includes(cia)) && (!dist || c.distribuidores.includes(dist)) &&
+    (ignorar === "cli" || !cli || c.nombre === cli) && (ignorar === "rs" || !rs || c.razon_social === rs) &&
+    (!com.trim() || quitaTildes(c.nombre_comercial ?? "").includes(quitaTildes(com.trim())));
 
-  useEffect(() => {
-    if (!hayCriterio) { setLista([]); setHayMas(false); return; }
-    const id = ++reqId.current;
-    const t = setTimeout(async () => {
-      setCargando(true); setError("");
-      try {
-        const sp = new URLSearchParams({ cli, rs, com, dep, loc, cia, dist });
-        const r = await fetch(`/api/clientes/buscar?${sp}`);
-        if (!r.ok) throw new Error(r.status === 401 ? "La sesión venció. Vuelva a iniciar sesión." : "No se pudo buscar clientes.");
-        const d = (await r.json()) as { clientes: ClienteResumen[]; hayMas: boolean };
-        if (id === reqId.current) { setLista(d.clientes); setHayMas(d.hayMas); }
-      } catch (e) {
-        if (id === reqId.current) setError((e as Error).message);
-      } finally {
-        if (id === reqId.current) setCargando(false);
-      }
-    }, 250);
-    return () => clearTimeout(t);
-  }, [cli, rs, com, dep, loc, cia, dist, hayCriterio]);
+  // Cada desplegable ofrece los valores que siguen siendo posibles con los demás filtros (todos, sin recorte).
+  const opcionesCli = useMemo(() => [...new Set(todos.filter((c) => coincide(c, "cli")).map((c) => c.nombre))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todos, dep, loc, cia, dist, rs, com]);
+  const opcionesRs = useMemo(() => [...new Set(todos.filter((c) => coincide(c, "rs")).map((c) => c.razon_social).filter((x): x is string => !!x))],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todos, dep, loc, cia, dist, cli, com]);
+  const lista = useMemo(() => todos.filter((c) => coincide(c)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todos, dep, loc, cia, dist, cli, rs, com]);
 
-  const opcionesCli = useMemo(() => [...new Set(lista.map((c) => c.nombre))], [lista]);
-  const opcionesRs = useMemo(() => [...new Set(lista.map((c) => c.razon_social).filter((x): x is string => !!x))], [lista]);
   const elegir = (c: ClienteResumen | null) => { setElegido(c); onChange(c); };
 
   return (
@@ -94,39 +112,30 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
             </select>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
-            <div>
-              <label className="label">Cliente</label>
-              <input className="input" list="opc-cliente" value={cli} onChange={(e) => setCli(e.target.value)} autoComplete="off" placeholder="Desplegar o escribir…" />
-              <datalist id="opc-cliente">{opcionesCli.map((n) => <option key={n} value={n} />)}</datalist>
-            </div>
-            <div>
-              <label className="label">Razón social</label>
-              <input className="input" list="opc-rs" value={rs} onChange={(e) => setRs(e.target.value)} autoComplete="off" placeholder="Desplegar o escribir…" />
-              <datalist id="opc-rs">{opcionesRs.map((n) => <option key={n} value={n} />)}</datalist>
-            </div>
+            <Combo etiqueta="Cliente" placeholder="Desplegar o escribir…" opciones={opcionesCli} valor={cli} onChange={setCli} />
+            <Combo etiqueta="Razón social" placeholder="Desplegar o escribir…" opciones={opcionesRs} valor={rs} onChange={setRs} />
             <div>
               <label className="label">Nombre comercial</label>
               <input className="input" value={com} onChange={(e) => setCom(e.target.value)} autoComplete="off" placeholder="Si no lo encuentra por los otros…" />
             </div>
           </div>
-          {!hayCriterio && <p className="text-xs text-slate-500">Elija un filtro o escriba al menos 2 letras en Cliente, Razón social o Nombre comercial.</p>}
           {error && <p className="text-xs text-red-600">{error}</p>}
-          {hayCriterio && !error && (
-            <div className="max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white">
-              {cargando && lista.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Buscando…</p>}
-              {!cargando && lista.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">No hay clientes con esos filtros. Si no figura, pida al administrador que lo cargue.</p>}
-              <ul className="divide-y divide-slate-100">
-                {lista.map((c) => (
-                  <li key={c.id}>
-                    <button type="button" onClick={() => elegir(c)} className="block w-full px-3 py-2 text-left text-sm hover:bg-brand-50">
-                      <span className="font-medium">{c.nombre}</span>
-                      <span className="text-slate-500">{c.razon_social && c.razon_social.toLowerCase() !== c.nombre.toLowerCase() ? ` — ${c.razon_social}` : ""}</span>
-                      <span className="block text-xs text-slate-400">{[c.localidad, c.departamento].filter(Boolean).join(", ")}{c.distribuidores.length ? ` · ${c.distribuidores.join(" / ")}` : ""}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {hayMas && <p className="border-t border-slate-100 px-3 py-2 text-xs text-slate-400">Hay más resultados: agregue filtros o más letras para acotar.</p>}
+          {!error && (
+            <div className="rounded-md border border-slate-200 bg-white">
+              <div className="border-b border-slate-100 px-3 py-1 text-xs text-slate-500">
+                {cargando ? `Cargando clientes… (${todos.length.toLocaleString("es-UY")})` : `${lista.length.toLocaleString("es-UY")} clientes con estos filtros`}
+              </div>
+              {!cargando && lista.length === 0 ? (
+                <p className="px-3 py-2 text-sm text-slate-500">No hay clientes con esos filtros. Si no figura, pida al administrador que lo cargue.</p>
+              ) : (
+                <ListaVirtual items={lista} altoFila={52} alto={312} fila={(c) => (
+                  <button type="button" onClick={() => elegir(c)} className="block h-full w-full overflow-hidden border-b border-slate-100 px-3 py-1 text-left text-sm hover:bg-brand-50">
+                    <span className="block truncate"><span className="font-medium">{c.nombre}</span>
+                      <span className="text-slate-500">{c.razon_social && c.razon_social.toLowerCase() !== c.nombre.toLowerCase() ? ` — ${c.razon_social}` : ""}</span></span>
+                    <span className="block truncate text-xs text-slate-400">{[c.localidad, c.departamento].filter(Boolean).join(", ")}{c.distribuidores.length ? ` · ${c.distribuidores.join(" / ")}` : ""}</span>
+                  </button>
+                )} />
+              )}
             </div>
           )}
         </>
