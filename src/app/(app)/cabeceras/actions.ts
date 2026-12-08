@@ -3,7 +3,7 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requirePerfil } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -60,8 +60,16 @@ export async function crearCabecera(_: FormState, fd: FormData): Promise<FormSta
   }
   // Marcas
   const nombres = v.marca === "Mix" ? v.marcas_mix : [v.marca];
-  const { data: marcas } = await supabase.from("marcas").select("id,nombre").in("nombre", nombres);
-  if (!marcas || marcas.length !== nombres.length) return { error: "Alguna de las marcas seleccionadas no existe" };
+  let { data: marcas } = await supabase.from("marcas").select("id,nombre").in("nombre", nombres);
+  if (!marcas || marcas.length !== nombres.length) {
+    // Las líneas son una lista fija (Ades, Fortylex, Ayudín, Kenvue). Si falta alguna en la base, se registra sola.
+    const adm = createAdminClient();
+    const alta = await adm.from("marcas").upsert(nombres.map((nombre) => ({ nombre })), { onConflict: "nombre", ignoreDuplicates: true });
+    if (alta.error) return { error: `No se pudo registrar la línea de negocio: ${alta.error.message}` };
+    const de_nuevo = await adm.from("marcas").select("id,nombre").in("nombre", nombres);
+    marcas = de_nuevo.data;
+    if (!marcas || marcas.length !== nombres.length) return { error: `No se encontró la línea de negocio: ${nombres.join(", ")}` };
+  }
 
   const ins = await supabase.from("cabeceras").insert({
     sucursal_id: sucursalId, vendedor_id: v.vendedor_id, supervisor_id: v.supervisor_id || null,
