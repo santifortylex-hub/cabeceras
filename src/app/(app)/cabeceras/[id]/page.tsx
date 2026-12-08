@@ -65,7 +65,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
                 <Dato k="Razón social" v={cli.data?.razon_social} />
                 <Dato k="Ubicación del cliente" v={[cli.data?.localidad, cli.data?.departamento].filter(Boolean).join(", ")} />
                 <Dato k="Distribuidor" v={(cli.data?.distribuidores ?? []).join(" · ")} />
-                <Dato k="Compañías del cliente" v={(cli.data?.companias ?? []).join(" · ")} />
+                <Dato k="Líneas de negocio del cliente" v={(cli.data?.companias ?? []).join(" · ")} />
                 <Dato k="Nombre comercial" v={cli.data?.nombre_comercial} />
                 <Dato k="Compra directa" v={compraDirecta ? "Sí" : "No"} />
                 <Dato k="Usuario responsable" v={c.vendedor} />

@@ -6,7 +6,7 @@ const sel = "input";
 
 export default function ClientePicker({ filtros, onChange }: { filtros: Filtros; onChange: (c: ClienteResumen | null) => void }) {
   const [dep, setDep] = useState(""), [loc, setLoc] = useState(""), [cia, setCia] = useState(""), [dist, setDist] = useState("");
-  const [q, setQ] = useState("");
+  const [cli, setCli] = useState(""), [rs, setRs] = useState(""), [com, setCom] = useState("");
   const [lista, setLista] = useState<ClienteResumen[]>([]);
   const [hayMas, setHayMas] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -22,7 +22,7 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
     return [...new Set(filtros.departamentos.flatMap((d) => d.localidades))].sort((a, b) => a.localeCompare(b));
   }, [dep, filtros]);
 
-  const hayCriterio = !!(dep || loc || cia || dist || q.trim().length >= 2);
+  const hayCriterio = !!(dep || loc || cia || dist || cli.trim().length >= 2 || rs.trim().length >= 2 || com.trim().length >= 2);
 
   useEffect(() => {
     if (!hayCriterio) { setLista([]); setHayMas(false); return; }
@@ -30,7 +30,7 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
     const t = setTimeout(async () => {
       setCargando(true); setError("");
       try {
-        const sp = new URLSearchParams({ q, dep, loc, cia, dist });
+        const sp = new URLSearchParams({ cli, rs, com, dep, loc, cia, dist });
         const r = await fetch(`/api/clientes/buscar?${sp}`);
         if (!r.ok) throw new Error(r.status === 401 ? "La sesión venció. Vuelva a iniciar sesión." : "No se pudo buscar clientes.");
         const d = (await r.json()) as { clientes: ClienteResumen[]; hayMas: boolean };
@@ -42,8 +42,10 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [q, dep, loc, cia, dist, hayCriterio]);
+  }, [cli, rs, com, dep, loc, cia, dist, hayCriterio]);
 
+  const opcionesCli = useMemo(() => [...new Set(lista.map((c) => c.nombre))], [lista]);
+  const opcionesRs = useMemo(() => [...new Set(lista.map((c) => c.razon_social).filter((x): x is string => !!x))], [lista]);
   const elegir = (c: ClienteResumen | null) => { setElegido(c); onChange(c); };
 
   return (
@@ -65,35 +67,49 @@ export default function ClientePicker({ filtros, onChange }: { filtros: Filtros;
             <div><dt className="label !mb-0">Ubicación</dt><dd>{[elegido.localidad, elegido.departamento].filter(Boolean).join(", ") || "—"}</dd></div>
             <div><dt className="label !mb-0">Nombre comercial (opcional)</dt><dd>{elegido.nombre_comercial ?? "—"}</dd></div>
             <div><dt className="label !mb-0">Distribuidor</dt><dd>{elegido.distribuidores.join(" · ") || "—"}</dd></div>
-            <div><dt className="label !mb-0">Compañías</dt><dd>{elegido.companias.join(" · ") || "—"}</dd></div>
+            <div><dt className="label !mb-0">Líneas de negocio</dt><dd>{elegido.companias.join(" · ") || "—"}</dd></div>
             <div className="md:col-span-2"><dt className="label !mb-0">Marcas</dt><dd>{elegido.marcas.join(" · ") || "—"}</dd></div>
             <div><dt className="label !mb-0">Compra directa</dt><dd className="font-medium">{elegido.compra_directa ? "Sí" : "No"}</dd></div>
           </dl>
         </div>
       ) : (
         <>
-          <div className="label !mb-0">Cliente *</div>
+          <div className="label !mb-0">Buscar cliente * <span className="normal-case text-slate-400">(use los filtros y los campos de búsqueda, y elija de la lista)</span></div>
           <div className="grid gap-3 md:grid-cols-4">
             <select className={sel} value={dep} onChange={(e) => { setDep(e.target.value); setLoc(""); }} aria-label="Departamento">
-              <option value="">Departamento (todos)</option>
+              <option value="">Departamento</option>
               {filtros.departamentos.map((d) => <option key={d.nombre} value={d.nombre}>{d.nombre}</option>)}
             </select>
             <select className={sel} value={loc} onChange={(e) => setLoc(e.target.value)} aria-label="Localidad">
-              <option value="">Localidad (todas)</option>
+              <option value="">Localidad</option>
               {localidades.map((l) => <option key={l} value={l}>{l}</option>)}
             </select>
-            <select className={sel} value={cia} onChange={(e) => setCia(e.target.value)} aria-label="Compañía">
-              <option value="">Compañía (todas)</option>
+            <select className={sel} value={cia} onChange={(e) => setCia(e.target.value)} aria-label="Línea de negocio">
+              <option value="">Línea de negocio</option>
               {filtros.companias.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
             <select className={sel} value={dist} onChange={(e) => setDist(e.target.value)} aria-label="Distribuidor">
-              <option value="">Distribuidor (todos)</option>
+              <option value="">Distribuidor</option>
               {filtros.distribuidores.map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </div>
-          <input className="input" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off"
-            placeholder="Escriba parte del nombre, razón social o nombre comercial…" />
-          {!hayCriterio && <p className="text-xs text-slate-500">Elija un filtro o escriba al menos 2 letras para ver clientes.</p>}
+          <div className="grid gap-3 md:grid-cols-3">
+            <div>
+              <label className="label">Cliente</label>
+              <input className="input" list="opc-cliente" value={cli} onChange={(e) => setCli(e.target.value)} autoComplete="off" placeholder="Desplegar o escribir…" />
+              <datalist id="opc-cliente">{opcionesCli.map((n) => <option key={n} value={n} />)}</datalist>
+            </div>
+            <div>
+              <label className="label">Razón social</label>
+              <input className="input" list="opc-rs" value={rs} onChange={(e) => setRs(e.target.value)} autoComplete="off" placeholder="Desplegar o escribir…" />
+              <datalist id="opc-rs">{opcionesRs.map((n) => <option key={n} value={n} />)}</datalist>
+            </div>
+            <div>
+              <label className="label">Nombre comercial</label>
+              <input className="input" value={com} onChange={(e) => setCom(e.target.value)} autoComplete="off" placeholder="Si no lo encuentra por los otros…" />
+            </div>
+          </div>
+          {!hayCriterio && <p className="text-xs text-slate-500">Elija un filtro o escriba al menos 2 letras en Cliente, Razón social o Nombre comercial.</p>}
           {error && <p className="text-xs text-red-600">{error}</p>}
           {hayCriterio && !error && (
             <div className="max-h-72 overflow-y-auto rounded-md border border-slate-200 bg-white">

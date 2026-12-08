@@ -23,7 +23,7 @@ export default async function VentasPage() {
 
   return (
     <div>
-      <PageHeader title="Ventas y rentabilidad" subtitle="Carga de ventas mensuales promedio. Se vinculan automáticamente a las cabeceras de cada sucursal." />
+      <PageHeader title="Ventas y rentabilidad" subtitle="Promedio de venta mensual por cliente, en pesos sin impuestos. Se vinculan automáticamente a las cabeceras de cada sucursal." />
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="card lg:col-span-2">
           <h2 className="mb-3 text-sm font-semibold text-slate-700">Carga manual</h2>
@@ -40,7 +40,7 @@ export default async function VentasPage() {
           </ul>
         </section>
         <section className="card lg:col-span-3">
-          <h2 className="mb-3 text-sm font-semibold text-slate-700">Importar Excel o CSV</h2>
+          <h2 className="mb-3 text-sm font-semibold text-slate-700">Cargar ventas desde Excel o CSV (mensual)</h2>
           <ImportForm />
           {(imps.data ?? []).length > 0 && (
             <table className="mt-4 min-w-full text-sm">

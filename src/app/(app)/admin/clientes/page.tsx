@@ -22,8 +22,8 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
         <ImportarClientesForm />
         <div className="mt-4 space-y-1 text-xs text-slate-500">
           <p>Archivo <code>.xlsx</code> o <code>.csv</code> con encabezados en la primera fila. Un cliente se identifica por <b>Cliente + Razón social + Localidad</b>.</p>
-          <p><b>Cliente</b> (obligatoria) · Razón social · Departamento · Localidad · Compañías · Marcas · Distribuidores · Nombre comercial · Compra directa (Sí/No). Las demás son opcionales.</p>
-          <p>Compañías, marcas y distribuidores pueden ir varios en una celda, separados con <code>|</code>, o en varias filas del mismo cliente.</p>
+          <p><b>Cliente</b> (obligatoria) · Razón social · Departamento · Localidad · Líneas de negocio · Marcas · Distribuidores · Nombre comercial · Compra directa (Sí/No). Las demás son opcionales.</p>
+          <p>Líneas de negocio, marcas y distribuidores pueden ir varios en una celda, separados con <code>|</code>, o en varias filas del mismo cliente.</p>
           <p>Si el cliente ya existe se actualiza; un dato vacío no borra el existente y los clientes que no figuren en el archivo se mantienen. Los archivos grandes se cargan de a 500 clientes: es normal que tarde unos minutos.</p>
           <p><a className="font-medium text-brand-600 underline" href="/plantilla-clientes.xlsx" download>Descargar plantilla de Excel</a></p>
         </div>

@@ -25,7 +25,7 @@ export function leerClientes(filas: unknown[][]): ResultadoLectura {
   const iCli = col("cliente", "nombre", "nombre cliente", "nombre del cliente");
   const iRs = col("razon social", "rs");
   const iDep = col("departamento"), iLoc = col("localidad");
-  const iCia = col("companias", "compania", "compañias");
+  const iCia = col("lineas de negocio", "linea de negocio", "lineas", "linea", "companias", "compania");
   const iMar = col("marcas", "marca");
   const iDis = col("distribuidores", "distribuidor");
   const iCom = col("nombre comercial", "comercial");

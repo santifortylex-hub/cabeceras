@@ -1,14 +1,11 @@
 "use server";
-import Papa from "papaparse";
-import { readSheet } from "read-excel-file/node";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { requirePerfil } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { traerTodo } from "@/lib/paginar";
 import type { FormState } from "../cabeceras/actions";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
-const esc = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
 /** "2026-05", "05/2026", "2026-05-17", Date → "2026-05-01" */
 function normalizarPeriodo(v: unknown): string | null {
@@ -79,78 +76,37 @@ export async function guardarTipoCambio(_: FormState, fd: FormData): Promise<For
   return { ok: "Tipo de cambio guardado" };
 }
 
-const norm = (s: unknown) => String(s ?? "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[\s_-]+/g, " ");
+export type LoteVentas = { ok: number; noEncontrados: number; variasSucursales: number; muestras: string[]; error?: string };
+const filaVenta = z.object({
+  nombre: z.string().trim().min(1).max(200), razon_social: z.string().trim().max(200).nullable(),
+  localidad: z.string().trim().max(120).nullable(), venta: z.number().min(0).max(1e12),
+});
 
-export async function importarVentas(_: FormState, fd: FormData): Promise<FormState> {
+export async function iniciarImportacionVentas(archivo: string): Promise<{ id?: string; error?: string }> {
   const perfil = await requirePerfil(["admin"]);
-  const file = fd.get("archivo");
-  if (!(file instanceof File) || file.size === 0) return { error: "Seleccione un archivo .xlsx o .csv" };
-  const nombre = file.name.toLowerCase();
-
-  let filas: unknown[][];
-  try {
-    if (nombre.endsWith(".csv")) {
-      const txt = await file.text();
-      const r = Papa.parse<string[]>(txt, { skipEmptyLines: true });
-      filas = r.data;
-    } else if (nombre.endsWith(".xlsx")) {
-      filas = (await readSheet(Buffer.from(await file.arrayBuffer()))) as unknown[][];
-    } else return { error: "Formato no soportado. Use .xlsx o .csv" };
-  } catch (e) {
-    return { error: `No se pudo leer el archivo: ${(e as Error).message}` };
-  }
-  if (filas.length < 2) return { error: "El archivo no tiene filas de datos" };
-
-  const cab = filas[0].map(norm);
-  const col = (...alias: string[]) => cab.findIndex((h) => alias.includes(h));
-  const iCliente = col("cliente"), iSuc = col("sucursal"), iMarca = col("marca", "linea", "marca o linea");
-  const iVenta = col("venta mensual promedio", "venta", "venta mensual", "venta_mensual_promedio".replace(/_/g, " "));
-  const iPer = col("periodo", "periodo de referencia", "mes"), iMon = col("moneda");
-  if ([iCliente, iSuc, iVenta, iPer].some((i) => i < 0))
-    return { error: "Faltan columnas. Requeridas: cliente, sucursal, venta_mensual_promedio, periodo. Opcionales: marca, moneda." };
-
   const sb = await createClient();
-  const [clientes, sucs, { data: marcas }] = await Promise.all([
-    traerTodo<{ id: string; nombre: string }>((x, y) => sb.from("clientes").select("id,nombre").order("id").range(x, y)),
-    traerTodo<{ id: string; cliente_id: string; nombre: string }>((x, y) => sb.from("sucursales").select("id,cliente_id,nombre").order("id").range(x, y)),
-    sb.from("marcas").select("id,nombre"),
-  ]);
-  // Los nombres de cliente pueden repetirse (locales distintos): se guardan todos los candidatos.
-  const cMap = new Map<string, string[]>();
-  for (const c of clientes ?? []) { const k = norm(c.nombre); cMap.set(k, [...(cMap.get(k) ?? []), c.id]); }
-  const sMap = new Map(sucs.map((s) => [`${s.cliente_id}|${norm(s.nombre)}`, s.id]));
-  const mMap = new Map((marcas ?? []).map((m) => [norm(m.nombre), m.id]));
+  const r = await sb.from("importaciones_ventas").insert({ archivo: String(archivo).slice(0, 200), usuario_id: perfil.id }).select("id").single();
+  return r.error ? { error: r.error.message } : { id: r.data.id };
+}
 
-  const imp = await sb.from("importaciones_ventas").insert({ archivo: file.name, usuario_id: perfil.id }).select("id").single();
-  if (imp.error) return { error: imp.error.message };
+/** Carga un lote de ventas (el navegador envía el archivo de a 500). Idempotente: repetir no duplica. */
+export async function importarLoteVentas(datos: unknown): Promise<LoteVentas> {
+  await requirePerfil(["admin"]);
+  const vacio = { ok: 0, noEncontrados: 0, variasSucursales: 0, muestras: [] as string[] };
+  const p = z.object({ importacion_id: z.string().uuid(), periodo: z.string().regex(/^\d{4}-\d{2}-01$/), filas: z.array(filaVenta).min(1).max(1000) }).safeParse(datos);
+  if (!p.success) return { ...vacio, error: `Datos inválidos: ${p.error.issues[0]?.path.join(".")} ${p.error.issues[0]?.message}` };
+  const sb = await createClient();
+  const { data, error } = await sb.rpc("fn_cargar_ventas_lote", { p_periodo: p.data.periodo, p_importacion: p.data.importacion_id, p_filas: p.data.filas });
+  if (error) return { ...vacio, error: error.message };
+  const d = data as { ok: number; no_encontrados: number; varias_sucursales: number; muestras: string[] };
+  return { ok: d.ok, noEncontrados: d.no_encontrados, variasSucursales: d.varias_sucursales, muestras: d.muestras };
+}
 
-  const errores: { fila: number; motivo: string }[] = [];
-  let ok = 0;
-  for (let r = 1; r < filas.length; r++) {
-    const f = filas[r];
-    const n = r + 1;
-    const candidatos = cMap.get(norm(f[iCliente]));
-    if (!candidatos?.length) { errores.push({ fila: n, motivo: `Cliente no encontrado: "${f[iCliente]}"` }); continue; }
-    const coincidencias = candidatos.map((cid) => sMap.get(`${cid}|${norm(f[iSuc])}`)).filter((x): x is string => !!x);
-    if (coincidencias.length === 0) { errores.push({ fila: n, motivo: `Sucursal no encontrada: "${f[iSuc]}"` }); continue; }
-    if (coincidencias.length > 1) { errores.push({ fila: n, motivo: `Cliente ambiguo: "${f[iCliente]}" / "${f[iSuc]}" coincide con ${coincidencias.length} locales distintos` }); continue; }
-    const sucId = coincidencias[0];
-    const marcaTxt = iMarca >= 0 ? String(f[iMarca] ?? "").trim() : "";
-    const marcaId = marcaTxt ? mMap.get(norm(marcaTxt)) : null;
-    if (marcaTxt && !marcaId) { errores.push({ fila: n, motivo: `Marca no encontrada: "${marcaTxt}"` }); continue; }
-    const venta = normalizarNumero(f[iVenta]);
-    if (venta == null || venta < 0) { errores.push({ fila: n, motivo: "Venta inválida" }); continue; }
-    const periodo = normalizarPeriodo(f[iPer]);
-    if (!periodo) { errores.push({ fila: n, motivo: `Período inválido: "${f[iPer]}"` }); continue; }
-    const moneda = iMon >= 0 && norm(f[iMon]) === "usd" ? "USD" : "UYU";
-    const { error } = await guardarVenta(sb, {
-      sucursal_id: sucId, marca_id: marcaId ?? null, venta, moneda, periodo,
-      origen: "importacion", importacion_id: imp.data.id, user: perfil.id,
-    });
-    if (error) errores.push({ fila: n, motivo: error.message }); else ok++;
-  }
-  await sb.from("importaciones_ventas").update({ filas_ok: ok, filas_error: errores.length, errores: errores.slice(0, 200) }).eq("id", imp.data.id);
-  revalidatePath("/ventas");
-  if (ok === 0) return { error: `No se importó ninguna fila. Primer error: fila ${errores[0]?.fila}: ${errores[0]?.motivo}` };
-  return { ok: `Importación completa: ${ok} filas cargadas, ${errores.length} con error.${errores.length ? " Detalle en el historial de importaciones." : ""}` };
+export async function cerrarImportacionVentas(id: string, ok: number, errores: string[], totalErrores: number): Promise<void> {
+  await requirePerfil(["admin"]);
+  const sb = await createClient();
+  await sb.from("importaciones_ventas").update({
+    filas_ok: ok, filas_error: totalErrores, errores: errores.slice(0, 200).map((motivo, i) => ({ fila: i + 1, motivo })),
+  }).eq("id", id);
+  revalidatePath("/ventas"); revalidatePath("/cabeceras"); revalidatePath("/dashboard");
 }
