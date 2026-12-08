@@ -17,10 +17,15 @@ export async function GET(req: NextRequest) {
   const adm = createAdminClient();
   const { data: sucs } = await adm.from("sucursales").select("id,nombre").eq("cliente_id", cliente);
   const lista = sucs ?? [];
-  const suc = lista.find((s) => s.nombre.trim().toLowerCase() === sucursal) ?? (lista.length === 1 && !sucursal ? lista[0] : undefined);
-  if (!suc) return NextResponse.json({ venta: null, periodo: null });
-  const { data } = await adm.from("ventas_sucursal").select("venta_mensual_promedio,moneda,periodo")
-    .eq("sucursal_id", suc.id).is("marca_id", null).order("periodo", { ascending: false }).limit(1).maybeSingle();
-  if (!data || data.moneda !== "UYU") return NextResponse.json({ venta: null, periodo: null });
+  if (lista.length === 0) return NextResponse.json({ venta: null, periodo: null });
+  // Las ventas se cargan por cliente: si la sucursal escrita no tiene ventas propias, se usa la venta del cliente.
+  const { data: filas } = await adm.from("ventas_sucursal").select("sucursal_id,venta_mensual_promedio,moneda,periodo")
+    .in("sucursal_id", lista.map((s) => s.id)).is("marca_id", null).eq("moneda", "UYU").order("periodo", { ascending: false });
+  const ultimas = new Map<string, { venta_mensual_promedio: number; periodo: string }>();
+  for (const f of filas ?? []) if (!ultimas.has(f.sucursal_id)) ultimas.set(f.sucursal_id, f);
+  const propia = lista.find((s) => s.nombre.trim().toLowerCase() === sucursal);
+  const usar = propia && ultimas.has(propia.id) ? [ultimas.get(propia.id)!] : [...ultimas.values()];
+  if (usar.length === 0) return NextResponse.json({ venta: null, periodo: null });
+  const data = { venta_mensual_promedio: usar.reduce((a, f) => a + Number(f.venta_mensual_promedio), 0), periodo: usar.map((f) => f.periodo).sort().at(-1)! };
   return NextResponse.json({ venta: Number(data.venta_mensual_promedio), periodo: data.periodo });
 }
