@@ -13,7 +13,7 @@ export default async function CabecerasPage({ searchParams }: { searchParams: Pr
   const todas = await listarCabeceras();
   const q = sp.q?.trim().toLowerCase();
   const filas = todas.filter((c) =>
-    (!q || [c.codigo, c.cliente, c.sucursal, c.vendedor, c.supervisor ?? ""].some((x) => x.toLowerCase().includes(q))) &&
+    (!q || [c.codigo, c.cliente, c.razon_social ?? "", c.nombre_comercial ?? "", c.localidad ?? "", c.sucursal, c.vendedor, c.supervisor ?? ""].some((x) => x.toLowerCase().includes(q))) &&
     (!sp.estado || c.estado === sp.estado) &&
     (!sp.marca || (c.marcas ?? []).includes(sp.marca)));
 
@@ -47,7 +47,7 @@ export default async function CabecerasPage({ searchParams }: { searchParams: Pr
               {filas.map((c) => (
                 <tr key={c.cabecera_id} className="hover:bg-slate-50">
                   <td className="td font-medium"><Link className="text-brand-600 hover:underline" href={`/cabeceras/${c.cabecera_id}`}>{c.codigo}</Link></td>
-                  <td className="td">{c.cliente}<DirectaBadge directa={c.compra_directa} /><div className="text-xs text-slate-500">{c.sucursal}</div></td>
+                  <td className="td">{c.cliente}<DirectaBadge directa={c.compra_directa} /><div className="text-xs text-slate-500">{[c.razon_social && c.razon_social.toLowerCase() !== c.cliente.toLowerCase() ? c.razon_social : null, c.nombre_comercial, c.localidad, c.sucursal !== "Principal" ? c.sucursal : null].filter(Boolean).join(" · ")}</div></td>
                   <td className="td">{(c.marcas ?? []).join(" + ")}</td>
                   <td className="td">{c.vendedor}</td>
                   <td className="td whitespace-nowrap">{money(c.costo, c.moneda)}</td>

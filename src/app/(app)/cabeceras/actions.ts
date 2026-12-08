@@ -11,7 +11,7 @@ const esc = (s: string) => s.replace(/[\\%_]/g, (m) => `\\${m}`);
 
 const schema = z
   .object({
-    cliente: z.string().trim().min(2, "Indique el cliente"),
+    cliente_id: z.string().uuid("Elija un cliente de la lista"),
     sucursal: z.string().trim().min(1, "Indique la sucursal"),
     direccion: z.string().trim().optional(),
     vendedor_id: z.string().uuid("Usuario responsable inválido"),
@@ -29,7 +29,7 @@ const schema = z
 export async function crearCabecera(_: FormState, fd: FormData): Promise<FormState> {
   const perfil = await requirePerfil();
   const parsed = schema.safeParse({
-    cliente: fd.get("cliente"), sucursal: fd.get("sucursal"), direccion: fd.get("direccion"),
+    cliente_id: fd.get("cliente_id"), sucursal: fd.get("sucursal"), direccion: fd.get("direccion"),
     vendedor_id: perfil.rol === "admin" ? fd.get("vendedor_id") : perfil.id,
     supervisor_id: fd.get("supervisor_id") ?? "",
     marca: fd.get("marca"), marcas_mix: fd.getAll("marcas_mix").map(String),
@@ -40,20 +40,10 @@ export async function crearCabecera(_: FormState, fd: FormData): Promise<FormSta
   const v = parsed.data;
   const supabase = await createClient();
 
-  // Cliente (buscar o crear)
-  let clienteId: string | undefined;
-  {
-    const { data } = await supabase.from("clientes").select("id").ilike("nombre", esc(v.cliente)).maybeSingle();
-    clienteId = data?.id;
-    if (!clienteId) {
-      const ins = await supabase.from("clientes").insert({ nombre: v.cliente, compra_directa: fd.get("compra_directa") === "on", created_by: perfil.id }).select("id").single();
-      if (ins.error) {
-        const again = await supabase.from("clientes").select("id").ilike("nombre", esc(v.cliente)).maybeSingle();
-        clienteId = again.data?.id;
-        if (!clienteId) return { error: `No se pudo registrar el cliente: ${ins.error.message}` };
-      } else clienteId = ins.data.id;
-    }
-  }
+  // Cliente: debe existir (se carga desde el Excel de clientes en Administración > Clientes)
+  const { data: cli } = await supabase.from("clientes").select("id").eq("activo", true).eq("id", v.cliente_id).maybeSingle();
+  const clienteId = cli?.id as string | undefined;
+  if (!clienteId) return { error: "El cliente debe elegirse de la lista. Si no figura, pida al administrador que lo cargue." };
   // Sucursal (buscar o crear)
   let sucursalId: string | undefined;
   {

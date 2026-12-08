@@ -28,7 +28,7 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
     supabase.from("transiciones_estado").select("hasta").eq("desde", c.estado),
     supabase.from("perfiles").select("id,nombre").eq("rol", "supervisor").eq("activo", true).order("nombre"),
     supabase.from("cabeceras").select("observaciones").eq("id", id).single(),
-    supabase.from("clientes").select("compra_directa").eq("id", c.cliente_id).maybeSingle(),
+    supabase.from("clientes").select("compra_directa, nombre_comercial, razon_social, departamento, localidad, companias, marcas, distribuidores").eq("id", c.cliente_id).maybeSingle(),
   ]);
   const compraDirecta = cli.data?.compra_directa ?? false;
 
@@ -62,6 +62,11 @@ export default async function FichaPage({ params }: { params: Promise<{ id: stri
               </div>
               <dl className="grid grid-cols-2 gap-4">
                 <Dato k="Marcas" v={(c.marcas ?? []).join(" + ") + (c.es_mix ? " (Mix)" : "")} />
+                <Dato k="Razón social" v={cli.data?.razon_social} />
+                <Dato k="Ubicación del cliente" v={[cli.data?.localidad, cli.data?.departamento].filter(Boolean).join(", ")} />
+                <Dato k="Distribuidor" v={(cli.data?.distribuidores ?? []).join(" · ")} />
+                <Dato k="Compañías del cliente" v={(cli.data?.companias ?? []).join(" · ")} />
+                <Dato k="Nombre comercial" v={cli.data?.nombre_comercial} />
                 <Dato k="Compra directa" v={compraDirecta ? "Sí" : "No"} />
                 <Dato k="Usuario responsable" v={c.vendedor} />
                 <Dato k="Supervisor" v={c.supervisor} />

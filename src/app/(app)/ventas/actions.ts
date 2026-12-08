@@ -4,6 +4,7 @@ import { readSheet } from "read-excel-file/node";
 import { revalidatePath } from "next/cache";
 import { requirePerfil } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { traerTodo } from "@/lib/paginar";
 import type { FormState } from "../cabeceras/actions";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
@@ -109,11 +110,15 @@ export async function importarVentas(_: FormState, fd: FormData): Promise<FormSt
     return { error: "Faltan columnas. Requeridas: cliente, sucursal, venta_mensual_promedio, periodo. Opcionales: marca, moneda." };
 
   const sb = await createClient();
-  const [{ data: clientes }, { data: sucs }, { data: marcas }] = await Promise.all([
-    sb.from("clientes").select("id,nombre"), sb.from("sucursales").select("id,cliente_id,nombre"), sb.from("marcas").select("id,nombre"),
+  const [clientes, sucs, { data: marcas }] = await Promise.all([
+    traerTodo<{ id: string; nombre: string }>((x, y) => sb.from("clientes").select("id,nombre").order("id").range(x, y)),
+    traerTodo<{ id: string; cliente_id: string; nombre: string }>((x, y) => sb.from("sucursales").select("id,cliente_id,nombre").order("id").range(x, y)),
+    sb.from("marcas").select("id,nombre"),
   ]);
-  const cMap = new Map((clientes ?? []).map((c) => [norm(c.nombre), c.id]));
-  const sMap = new Map((sucs ?? []).map((s) => [`${s.cliente_id}|${norm(s.nombre)}`, s.id]));
+  // Los nombres de cliente pueden repetirse (locales distintos): se guardan todos los candidatos.
+  const cMap = new Map<string, string[]>();
+  for (const c of clientes ?? []) { const k = norm(c.nombre); cMap.set(k, [...(cMap.get(k) ?? []), c.id]); }
+  const sMap = new Map(sucs.map((s) => [`${s.cliente_id}|${norm(s.nombre)}`, s.id]));
   const mMap = new Map((marcas ?? []).map((m) => [norm(m.nombre), m.id]));
 
   const imp = await sb.from("importaciones_ventas").insert({ archivo: file.name, usuario_id: perfil.id }).select("id").single();
@@ -124,10 +129,12 @@ export async function importarVentas(_: FormState, fd: FormData): Promise<FormSt
   for (let r = 1; r < filas.length; r++) {
     const f = filas[r];
     const n = r + 1;
-    const clienteId = cMap.get(norm(f[iCliente]));
-    if (!clienteId) { errores.push({ fila: n, motivo: `Cliente no encontrado: "${f[iCliente]}"` }); continue; }
-    const sucId = sMap.get(`${clienteId}|${norm(f[iSuc])}`);
-    if (!sucId) { errores.push({ fila: n, motivo: `Sucursal no encontrada: "${f[iSuc]}"` }); continue; }
+    const candidatos = cMap.get(norm(f[iCliente]));
+    if (!candidatos?.length) { errores.push({ fila: n, motivo: `Cliente no encontrado: "${f[iCliente]}"` }); continue; }
+    const coincidencias = candidatos.map((cid) => sMap.get(`${cid}|${norm(f[iSuc])}`)).filter((x): x is string => !!x);
+    if (coincidencias.length === 0) { errores.push({ fila: n, motivo: `Sucursal no encontrada: "${f[iSuc]}"` }); continue; }
+    if (coincidencias.length > 1) { errores.push({ fila: n, motivo: `Cliente ambiguo: "${f[iCliente]}" / "${f[iSuc]}" coincide con ${coincidencias.length} locales distintos` }); continue; }
+    const sucId = coincidencias[0];
     const marcaTxt = iMarca >= 0 ? String(f[iMarca] ?? "").trim() : "";
     const marcaId = marcaTxt ? mMap.get(norm(marcaTxt)) : null;
     if (marcaTxt && !marcaId) { errores.push({ fila: n, motivo: `Marca no encontrada: "${marcaTxt}"` }); continue; }

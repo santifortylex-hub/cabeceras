@@ -1,49 +1,48 @@
 "use client";
 import { useActionState, useState } from "react";
 import { crearCabecera, type FormState } from "../actions";
+import ClientePicker from "./cliente-picker";
+import type { ClienteResumen, Filtros } from "@/lib/clientes";
 
 interface Props {
-  clientes: { nombre: string; compra_directa: boolean; sucursales: string[] }[];
+  filtros: Filtros;
   supervisores: { id: string; nombre: string }[];
   vendedores: { id: string; nombre: string }[] | null; // solo admin
   miSupervisor: string | null;
   lineas: string[];
 }
 
-export default function NuevaCabeceraForm({ clientes, supervisores, vendedores, miSupervisor, lineas }: Props) {
+export default function NuevaCabeceraForm({ filtros, supervisores, vendedores, miSupervisor, lineas }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(crearCabecera, null);
-  const [cliente, setCliente] = useState("");
   const [marca, setMarca] = useState("");
-  const existente = clientes.find((c) => c.nombre.toLowerCase() === cliente.trim().toLowerCase());
-  const sucursales = existente?.sucursales ?? [];
+  const [sucursal, setSucursal] = useState("");
+  const [sucursales, setSucursales] = useState<string[]>([]);
+
+  // Al elegir el cliente: sugiere la sucursal ya registrada o "Principal".
+  async function alElegir(c: ClienteResumen | null) {
+    if (!c) { setSucursal(""); setSucursales([]); return; }
+    try {
+      const r = await fetch(`/api/clientes/sucursales?id=${c.id}`);
+      const d = (await r.json()) as { sucursales: string[] };
+      setSucursales(d.sucursales);
+      setSucursal(d.sucursales.length === 1 ? d.sucursales[0] : d.sucursales.length === 0 ? "Principal" : "");
+    } catch {
+      setSucursal("Principal");
+    }
+  }
 
   return (
     <form action={action} className="space-y-6">
       {state?.error && <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{state.error}</div>}
 
       <section className="card grid gap-4 md:grid-cols-2">
-        <h2 className="md:col-span-2 text-sm font-semibold text-slate-700">Ubicación</h2>
-        <div>
-          <label className="label">Cliente *</label>
-          <input name="cliente" list="lista-clientes" required className="input" value={cliente}
-            onChange={(e) => setCliente(e.target.value)} placeholder="Escriba o elija un cliente" />
-          <datalist id="lista-clientes">{clientes.map((c) => <option key={c.nombre} value={c.nombre} />)}</datalist>
-          {existente ? (
-            <p className="mt-2 text-sm text-slate-600">
-              Compra directa: <b className={existente.compra_directa ? "text-brand-700" : ""}>{existente.compra_directa ? "Sí" : "No"}</b>
-              <span className="text-xs text-slate-400"> (dato del cliente)</span>
-            </p>
-          ) : cliente.trim().length >= 2 ? (
-            <label className="mt-2 flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" name="compra_directa" /> Compra directa
-              <span className="text-xs text-slate-400">(cliente nuevo: se guardará con este dato)</span>
-            </label>
-          ) : null}
-        </div>
+        <h2 className="md:col-span-2 text-sm font-semibold text-slate-700">Cliente y ubicación</h2>
+        <ClientePicker filtros={filtros} onChange={alElegir} />
         <div>
           <label className="label">Sucursal / identificación *</label>
-          <input name="sucursal" list="lista-sucursales" required className="input" placeholder="Ej.: Sucursal Pocitos" />
-          <datalist id="lista-sucursales">{sucursales.map((s) => <option key={s} value={s} />)}</datalist>
+          <input name="sucursal" list="lista-sucursales" required className="input" placeholder="Ej.: Principal" value={sucursal}
+            onChange={(e) => setSucursal(e.target.value)} />
+          <datalist id="lista-sucursales">{sucursales.map((x) => <option key={x} value={x} />)}</datalist>
         </div>
         <div className="md:col-span-2">
           <label className="label">Dirección o ubicación (opcional)</label>
